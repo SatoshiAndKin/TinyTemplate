@@ -43,15 +43,14 @@ fn render(criterion: &mut Criterion) {
     let mut tt = TinyTemplate::new();
     tt.add_template("table", TABLE_SOURCE).unwrap();
 
-    criterion.bench_function_over_inputs(
-        "render-table",
-        move |b, size| {
+    let mut group = criterion.benchmark_group("render-table");
+    for size in [1usize, 5, 10, 50, 100, 200] {
+        group.bench_with_input(criterion::BenchmarkId::from_parameter(size), &size, |b, size| {
             let data = make_table_context(*size);
-
             b.iter(|| tt.render("table", &data).unwrap());
-        },
-        vec![1usize, 5, 10, 50, 100, 200],
-    );
+        });
+    }
+    group.finish();
 }
 
 criterion_group!(benchmarks, parse, render);
