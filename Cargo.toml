@@ -20,7 +20,7 @@ sonic-rs = "=0.5.12"
 
 [dev-dependencies]
 serde_derive = "1.0"
-criterion = "0.3"
+criterion = { git = "https://github.com/SatoshiAndKin/criterion.rs.git", rev = "a7d53139cb11a50bce439b0d61e76ccd6fb914c7" }
 
 [[bench]]
 name = "benchmarks"
