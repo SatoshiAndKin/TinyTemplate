@@ -4,10 +4,11 @@ use compiler::TemplateCompiler;
 use error::Error::*;
 use error::*;
 use instruction::{Instruction, PathSlice, PathStep};
-use serde_json::Value;
+use sonic_rs::{JsonContainerTrait, JsonType, JsonValueTrait, Value};
 use std::collections::HashMap;
 use std::fmt::Write;
 use std::slice;
+use std::sync::LazyLock;
 use ValueFormatter;
 
 /// Enum defining the different kinds of records on the context stack.
@@ -257,18 +258,17 @@ impl<'template> Template<'template> {
                         }
                         _ => render_context.lookup(path)?,
                     };
-                    match context_value {
-                        Value::Array(ref arr) => {
-                            render_context.context_stack.push(ContextElement::Iteration(
-                                name,
-                                &Value::Null,
-                                ::std::usize::MAX,
-                                arr.len(),
-                                arr.iter(),
-                            ))
-                        }
-                        _ => return Err(not_iterable_error(self.original_text, path)),
+                    let Some(array) = context_value.as_array() else {
+                        return Err(not_iterable_error(self.original_text, path));
                     };
+                    static NULL: LazyLock<Value> = LazyLock::new(Value::default);
+                    render_context.context_stack.push(ContextElement::Iteration(
+                        name,
+                        &NULL,
+                        ::std::usize::MAX,
+                        array.len(),
+                        array.as_slice().iter(),
+                    ));
                     program_counter += 1;
                 }
                 Instruction::PopContext => {
@@ -326,18 +326,18 @@ impl<'template> Template<'template> {
     }
 
     fn value_is_truthy(&self, value: &Value, path: PathSlice) -> Result<bool> {
-        let truthy = match value {
-            Value::Null => false,
-            Value::Bool(b) => *b,
-            Value::Number(n) => match n.as_f64() {
-                Some(float) => float != 0.0,
-                None => {
-                    return Err(truthiness_error(self.original_text, path));
-                }
-            },
-            Value::String(s) => !s.is_empty(),
-            Value::Array(arr) => !arr.is_empty(),
-            Value::Object(_) => true,
+        let truthy = match value.get_type() {
+            JsonType::Null => false,
+            JsonType::Boolean => value.as_bool().expect("boolean value"),
+            JsonType::Number => {
+                value
+                    .as_f64()
+                    .ok_or_else(|| truthiness_error(self.original_text, path))?
+                    != 0.0
+            }
+            JsonType::String => value.as_str().is_some_and(|s| !s.is_empty()),
+            JsonType::Array => value.as_array().is_some_and(|array| !array.is_empty()),
+            JsonType::Object => true,
         };
         Ok(truthy)
     }
@@ -382,7 +382,7 @@ mod test {
             nested: NestedContext { value: 10 },
             escapes: "1:< 2:> 3:& 4:' 5:\"",
         };
-        ::serde_json::to_value(&ctx).unwrap()
+        ::sonic_rs::to_value(&ctx).unwrap()
     }
 
     fn other_templates() -> HashMap<&'static str, Template<'static>> {
@@ -807,7 +807,7 @@ mod test {
     fn test_root_print() {
         let template = compile("{ @root }");
         let context = "Hello World!";
-        let context = ::serde_json::to_value(&context).unwrap();
+        let context = ::sonic_rs::to_value(&context).unwrap();
         let template_registry = other_templates();
         let formatter_registry = formatters();
         let string = template
@@ -825,7 +825,7 @@ mod test {
     fn test_root_branch() {
         let template = compile("{{ if @root }}Hello World!{{ endif }}");
         let context = true;
-        let context = ::serde_json::to_value(&context).unwrap();
+        let context = ::sonic_rs::to_value(&context).unwrap();
         let template_registry = other_templates();
         let formatter_registry = formatters();
         let string = template
@@ -843,7 +843,7 @@ mod test {
     fn test_root_iterate() {
         let template = compile("{{ for a in @root }}{ a }{{ endfor }}");
         let context = vec!["foo", "bar"];
-        let context = ::serde_json::to_value(&context).unwrap();
+        let context = ::sonic_rs::to_value(&context).unwrap();
         let template_registry = other_templates();
         let formatter_registry = formatters();
         let string = template
@@ -861,7 +861,7 @@ mod test {
     fn test_number_truthiness_zero() {
         let template = compile("{{ if @root }}truthy{{else}}not truthy{{ endif }}");
         let context = 0;
-        let context = ::serde_json::to_value(&context).unwrap();
+        let context = ::sonic_rs::to_value(&context).unwrap();
         let template_registry = other_templates();
         let formatter_registry = formatters();
         let string = template
@@ -879,7 +879,7 @@ mod test {
     fn test_number_truthiness_one() {
         let template = compile("{{ if @root }}truthy{{else}}not truthy{{ endif }}");
         let context = 1;
-        let context = ::serde_json::to_value(&context).unwrap();
+        let context = ::sonic_rs::to_value(&context).unwrap();
         let template_registry = other_templates();
         let formatter_registry = formatters();
         let string = template
@@ -902,7 +902,7 @@ mod test {
 
         let template = compile("{ foo.1 }{ foo.0 }");
         let context = Context { foo: (123, 456) };
-        let context = ::serde_json::to_value(&context).unwrap();
+        let context = ::sonic_rs::to_value(&context).unwrap();
         let template_registry = other_templates();
         let formatter_registry = formatters();
         let string = template
@@ -928,7 +928,7 @@ mod test {
         foo.insert("0", 123);
         foo.insert("1", 456);
         let context = Context { foo };
-        let context = ::serde_json::to_value(&context).unwrap();
+        let context = ::sonic_rs::to_value(&context).unwrap();
         let template_registry = other_templates();
         let formatter_registry = formatters();
         let string = template

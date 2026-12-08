@@ -16,7 +16,7 @@ maintenance = { status = "passively-maintained" }
 
 [dependencies]
 serde = "1.0"
-serde_json = "1.0"
+sonic-rs = "=0.5.12"
 
 [dev-dependencies]
 serde_derive = "1.0"
