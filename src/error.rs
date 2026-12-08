@@ -1,8 +1,8 @@
 //! Module containing the error type returned by TinyTemplate if an error occurs.
 
 use instruction::{path_to_str, PathSlice};
-use serde_json::Error as SerdeJsonError;
-use serde_json::Value;
+use sonic_rs::Error as SerdeJsonError;
+use sonic_rs::{JsonContainerTrait, Value};
 use std::error::Error as StdError;
 use std::fmt;
 
@@ -70,7 +70,7 @@ impl fmt::Display for Error {
                 )
             }
             Error::SerdeError { err } => {
-                write!(f, "Unexpected serde error while converting the context to a serde_json::Value. Error: {}", err)
+                write!(f, "Unexpected serde error while converting the context to a sonic_rs::Value. Error: {}", err)
             }
             Error::GenericError { msg } => {
                 write!(f, "{}", msg)
@@ -124,9 +124,11 @@ impl StdError for Error {
 pub type Result<T> = ::std::result::Result<T, Error>;
 
 pub(crate) fn lookup_error(source: &str, step: &str, path: PathSlice, current: &Value) -> Error {
-    let avail_str = if let Value::Object(object_map) = current {
+    let avail_str = if let Some(object_map) = current.as_object() {
         let mut avail_str = " Available values at this level are ".to_string();
-        for (i, key) in object_map.keys().enumerate() {
+        let mut keys: Vec<_> = object_map.iter().map(|(key, _)| key).collect();
+        keys.sort_unstable();
+        for (i, key) in keys.into_iter().enumerate() {
             if i > 0 {
                 avail_str.push_str(", ");
             }

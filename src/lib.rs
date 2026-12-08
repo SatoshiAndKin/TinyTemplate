@@ -63,7 +63,7 @@
 //!
 
 extern crate serde;
-extern crate serde_json;
+extern crate sonic_rs;
 
 #[cfg(test)]
 #[cfg_attr(test, macro_use)]
@@ -77,7 +77,7 @@ mod template;
 
 use error::*;
 use serde::Serialize;
-use serde_json::Value;
+use sonic_rs::{JsonType, JsonValueTrait, Value};
 use std::collections::HashMap;
 use std::fmt::Write;
 use template::Template;
@@ -118,48 +118,42 @@ pub fn escape(value: &str, output: &mut String) {
 /// specifies another. It is provided publicly so that it can be called as part of custom formatters.
 /// Values are formatted as follows:
 ///
-/// * `Value::Null` => the empty string
-/// * `Value::Bool` => true|false
-/// * `Value::Number` => the number, as formatted by `serde_json`.
-/// * `Value::String` => the string, HTML-escaped
+/// * Null => the empty string
+/// * Boolean => true|false
+/// * Number => the number, as formatted by `sonic_rs`.
+/// * String => the string, HTML-escaped
 ///
 /// Arrays and objects are not formatted, and attempting to do so will result in a rendering error.
 pub fn format(value: &Value, output: &mut String) -> Result<()> {
-    match value {
-        Value::Null => Ok(()),
-        Value::Bool(b) => {
-            write!(output, "{}", b)?;
+    match value.get_type() {
+        JsonType::Null => Ok(()),
+        JsonType::Boolean | JsonType::Number => {
+            write!(output, "{}", value)?;
             Ok(())
         }
-        Value::Number(n) => {
-            write!(output, "{}", n)?;
+        JsonType::String => {
+            let text = value.as_str().expect("string value");
+            escape(text, output);
             Ok(())
         }
-        Value::String(s) => {
-            escape(s, output);
-            Ok(())
-        }
-        _ => Err(unprintable_error()),
+        JsonType::Array | JsonType::Object => Err(unprintable_error()),
     }
 }
 
 /// Identical to [`format`](fn.format.html) except that this does not perform HTML escaping.
 pub fn format_unescaped(value: &Value, output: &mut String) -> Result<()> {
-    match value {
-        Value::Null => Ok(()),
-        Value::Bool(b) => {
-            write!(output, "{}", b)?;
+    match value.get_type() {
+        JsonType::Null => Ok(()),
+        JsonType::Boolean | JsonType::Number => {
+            write!(output, "{}", value)?;
             Ok(())
         }
-        Value::Number(n) => {
-            write!(output, "{}", n)?;
+        JsonType::String => {
+            let text = value.as_str().expect("string value");
+            output.push_str(text);
             Ok(())
         }
-        Value::String(s) => {
-            output.push_str(s);
-            Ok(())
-        }
-        _ => Err(unprintable_error()),
+        JsonType::Array | JsonType::Object => Err(unprintable_error()),
     }
 }
 
@@ -208,12 +202,12 @@ impl<'template> TinyTemplate<'template> {
     }
 
     /// Render the template with the given name using the given context object. The context
-    /// object must implement `serde::Serialize` as it will be converted to `serde_json::Value`.
+    /// object must implement `serde::Serialize` as it will be converted to `sonic_rs::Value`.
     pub fn render<C>(&self, template: &str, context: &C) -> Result<String>
     where
         C: Serialize,
     {
-        let value = serde_json::to_value(context)?;
+        let value = sonic_rs::to_value(context)?;
         match self.templates.get(template) {
             Some(tmpl) => tmpl.render(
                 &value,
