@@ -262,7 +262,7 @@ impl<'template> Template<'template> {
                             render_context.context_stack.push(ContextElement::Iteration(
                                 name,
                                 &Value::Null,
-                                ::std::usize::MAX,
+                                !0_usize,
                                 arr.len(),
                                 arr.iter(),
                             ))

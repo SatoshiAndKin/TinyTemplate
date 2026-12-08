@@ -9,7 +9,7 @@ use error::{get_offset, Error, Result};
 use instruction::{Instruction, Path, PathStep};
 
 /// The end point of a branch or goto instruction is not known.
-const UNKNOWN: usize = ::std::usize::MAX;
+const UNKNOWN: usize = !0_usize;
 
 /// The compiler keeps a stack of the open blocks so that it can ensure that blocks are closed in
 /// the right order. The Block type is a simple enumeration of the kinds of blocks that could be
