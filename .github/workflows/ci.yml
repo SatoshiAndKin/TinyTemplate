@@ -24,6 +24,15 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-${{ matrix.rust }}-${{ hashFiles('**/Cargo.lock') }}
 
+      - name: Vendor the Rust 1.36 test dependencies
+        if: ${{ matrix.rust == '1.36.0' }}
+        run: |
+          cp .github/ci/rust-1.36.Cargo.lock Cargo.lock
+          mkdir -p .cargo
+          cargo +stable vendor --locked --versioned-dirs "$RUNNER_TEMP/tinytemplate-msrv" > .cargo/config
+          # Cargo 1.36 must write its own lockfile format from the vendored graph.
+          rm Cargo.lock
+
       - uses: actions-rs/toolchain@v1
         with:
           profile: minimal
