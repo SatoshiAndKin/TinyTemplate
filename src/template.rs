@@ -70,7 +70,7 @@ impl<'render, 'template> RenderContext<'render, 'template> {
                 }
             }
 
-            let step: &str = &*step;
+            let step: &str = step;
 
             match current.get(step) {
                 Some(next) => current = next,
@@ -95,7 +95,7 @@ impl<'render, 'template> RenderContext<'render, 'template> {
 
     /// Look up the root context object
     fn lookup_root(&self) -> Result<&'render Value> {
-        match self.context_stack.get(0) {
+        match self.context_stack.first() {
             Some(ContextElement::Object(obj)) => Ok(obj),
             Some(_) => {
                 panic!("Expected Object value at root of context stack, but was something else.")
@@ -117,7 +117,7 @@ pub(crate) struct Template<'template> {
 }
 impl<'template> Template<'template> {
     /// Create a Template from the given template string.
-    pub fn compile(text: &'template str) -> Result<Template> {
+    pub fn compile(text: &'template str) -> Result<Template<'template>> {
         Ok(Template {
             original_text: text,
             template_len: text.len(),
@@ -173,7 +173,7 @@ impl<'template> Template<'template> {
                         // Currently we just hard-code the special @-keywords and have special
                         // lookup functions to use them because there are lifetime complexities with
                         // looking up values that don't live for as long as the given context object.
-                        let first: &str = &*first;
+                        let first: &str = first;
                         match first {
                             "@index" => {
                                 write!(output, "{}", render_context.lookup_index()?.0).unwrap()
@@ -214,8 +214,8 @@ impl<'template> Template<'template> {
                 Instruction::Branch(path, negate, target) => {
                     let first = path.first().unwrap();
                     let mut truthy = if first.starts_with('@') {
-                        let first: &str = &*first;
-                        match &*first {
+                        let first: &str = first;
+                        match first {
                             "@index" => render_context.lookup_index()?.0 != 0,
                             "@first" => render_context.lookup_index()?.0 == 0,
                             "@last" => {

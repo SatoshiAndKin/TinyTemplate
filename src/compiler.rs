@@ -171,7 +171,7 @@ impl<'template> TemplateCompiler<'template> {
                     if escaped && self.remaining_text.is_empty() {
                         return Err(self.parse_error(
                             text,
-                            "Found an escape that doesn't escape any character.".to_string()
+                            "Found an escape that doesn't escape any character.".to_string(),
                         ));
                     }
                 }
@@ -199,7 +199,7 @@ impl<'template> TemplateCompiler<'template> {
                     Err(_) => PathStep::Name(s),
                 })
                 .collect::<Vec<_>>())
-        } else if KNOWN_KEYWORDS.iter().any(|k| *k == text) {
+        } else if KNOWN_KEYWORDS.contains(&text) {
             Ok(vec![PathStep::Name(text)])
         } else {
             Err(self.parse_error(text, format!("Invalid keyword name '{}'", text)))
@@ -279,9 +279,7 @@ impl<'template> TemplateCompiler<'template> {
             self.remaining_text
         };
 
-        let mut position = search_substr
-            .find('{')
-            .unwrap_or_else(|| search_substr.len());
+        let mut position = search_substr.find('{').unwrap_or(search_substr.len());
         if escaped {
             position += 1;
         }
