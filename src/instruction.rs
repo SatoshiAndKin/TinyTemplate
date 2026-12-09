@@ -8,7 +8,6 @@ use std::ops::Deref;
 /// longer-lived than the TinyTemplate instance) so paths and instructions simply borrow string
 /// slices from the template text. These string slices can then be appended directly to the output
 /// string.
-
 /// Enum for a step in a path which optionally contains a parsed index.
 #[derive(Eq, PartialEq, Debug, Clone)]
 pub(crate) enum PathStep<'template> {
